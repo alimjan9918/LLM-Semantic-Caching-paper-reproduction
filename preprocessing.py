@@ -7,11 +7,17 @@ python preprocessing.py --model gpt-3.5-turbo-1106 --queries 100 --seed 0
 No embedding or generative model is needed for this extraction step.
 """
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
-from real_world import DATA_ROOT, DEFAULT_CSV, DEFAULT_MODEL, available_models, select_records
+from real_world import (
+    DATA_ROOT,
+    DEFAULT_CSV,
+    DEFAULT_MODEL,
+    available_models,
+    file_sha256,
+    select_records,
+)
 
 
 def preprocess(source=DATA_ROOT / 'routerbench_0shot.pkl', output=DEFAULT_CSV, *,
@@ -33,8 +39,7 @@ def preprocess(source=DATA_ROOT / 'routerbench_0shot.pkl', output=DEFAULT_CSV, *
     })
     output.parent.mkdir(parents=True, exist_ok=True)
     rows.to_csv(output, index=False, encoding='utf-8-sig')
-    with source.open('rb') as handle:
-        digest = hashlib.file_digest(handle, 'sha256').hexdigest()
+    digest = file_sha256(source)
     metadata = dict(source=str(source.resolve()), source_sha256=digest,
                     source_repository='https://huggingface.co/datasets/withmartian/routerbench',
                     model=records.model, n_queries=len(rows), seed=seed, eval_name=eval_name,

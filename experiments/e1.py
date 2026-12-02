@@ -118,9 +118,9 @@ def run_experiment(*, n_queries=20, horizon=200, runs=10, budget_fraction=0.25,
             "alpha": float(alpha), "delta": delta, "epsilon": epsilon,
             "vsocb_growth": float(vsocb_growth),
             'vsocb_oracle': vsocb_oracle,
-            'vsocb_approximation': 'Appendix A complement oracle; min-knapsack 2-approximation (beta=1); not a semantic guarantee',
+            'vsocb_approximation': 'density-greedy fallback for the additive VSOCB surrogate; not a semantic guarantee',
             "vsocb_source": "https://aclanthology.org/2026.emnlp-main.1849.pdf",
-            "vsocb_adaptation": "paper LCBs; exact additive or approximate complementary min-knapsack; recommend-and-wait; common semantic serving/loss/switching",
+            "vsocb_adaptation": "paper LCBs; exact additive knapsack or density fallback; recommend-and-wait; common semantic serving/loss/switching",
             "cost_noise_proxy": SIGMA,
             'ombsc_confidence_scale': float(ombsc_confidence_scale),
             'ombsc_confidence_note': 'scales only OMBSC confidence; scale < 1 is empirical and does not inherit the original confidence guarantee',
@@ -210,7 +210,7 @@ def main():
     parser.add_argument("--vsocb-growth", type=float, default=1.0,
                         help="VSOCB multiplicative trigger growth; distinct from regret alpha")
     parser.add_argument('--vsocb-oracle', choices=('auto', 'exact', 'approx'), default='auto',
-                        help='exact additive knapsack or Appendix A complementary approximation')
+                        help='exact additive knapsack or density-greedy fallback')
     parser.add_argument('--ombsc-confidence-scale', type=float, default=1.0,
                         help='OMBSC confidence-radius multiplier; leaves environment noise unchanged')
     parser.add_argument("--algorithms", nargs="+", choices=tuple(ALGORITHMS), default=list(DEFAULT_ALGORITHMS))

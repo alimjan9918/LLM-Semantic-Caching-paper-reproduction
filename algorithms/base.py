@@ -16,13 +16,16 @@ class CachePolicy(ABC):
     """One cache-selection policy usable with a supplied log or online state."""
     estimate_kind = "mean"
 
-    def __init__(self, *, mode="online", seed=0, gamma=1.0):
+    def __init__(self, *, mode="online", seed=0, gamma=1.0, noise_sigma=SIGMA):
         if mode not in {"online", "offline"}:
             raise ValueError("mode must be 'online' or 'offline'")
         if gamma < 0:
             raise ValueError("gamma must be non-negative")
+        if not np.isfinite(noise_sigma) or noise_sigma < 0:
+            raise ValueError("noise_sigma must be finite and non-negative")
         self.mode = mode
         self.gamma = float(gamma)
+        self.noise_sigma = float(noise_sigma)
         self.rng = np.random.default_rng(seed)
 
     def estimate_probabilities(self, arrivals, t, delta, *, horizon=None):
@@ -34,8 +37,10 @@ class CachePolicy(ABC):
         if self.estimate_kind == "mean":
             return mean
         power = 3 if self.mode == "online" else 1
-        radius = SIGMA * np.sqrt(2 * np.log(4 * len(mean) * horizon**power / delta)
-                                 / np.maximum(observations, 1))
+        radius = self.noise_sigma * np.sqrt(
+            2 * np.log(4 * len(mean) * horizon**power / delta)
+            / np.maximum(observations, 1)
+        )
         if self.estimate_kind == "lcb":
             return np.where(observations > 0, np.maximum(mean - radius, 0), 0.0)
         return np.where(observations > 0, np.minimum(mean + radius, 1), 1.0)
@@ -70,7 +75,15 @@ class CachePolicy(ABC):
         if self.mode != "online":
             raise ValueError("make_agent requires mode='online'")
         from online import PerRoundAgent
-        return PerRoundAgent(problem, storage, horizon, delta, policy=self, gamma=self.gamma)
+        return PerRoundAgent(
+            problem,
+            storage,
+            horizon,
+            delta,
+            policy=self,
+            gamma=self.gamma,
+            noise_sigma=self.noise_sigma,
+        )
 
     @abstractmethod
     def select_cache(self, p_hat, cost_hat, dist, storage_sizes, budget, candidates):

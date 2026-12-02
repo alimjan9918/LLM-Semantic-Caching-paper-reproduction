@@ -150,7 +150,7 @@ def run_experiment(*, dataset=DEFAULT_CSV, data_dir=DATA_ROOT,
             'gamma': float(gamma), 'alpha': float(alpha) if exact else None, 'delta': delta,
             'epsilon': epsilon, 'vsocb_growth': vsocb_growth, 'benchmark': benchmark_name,
             'vsocb_oracle': vsocb_oracle,
-            'vsocb_approximation': 'Appendix A complement oracle; min-knapsack 2-approximation (beta=1); not a semantic guarantee',
+            'vsocb_approximation': 'density-greedy fallback for the additive VSOCB surrogate; not a semantic guarantee',
             'benchmark_note': ('full-Q exact optimum, evaluator only' if exact else
                                'full-Q offline greedy feasible reference; gaps are not optimal regret'),
             'loss': 'expected ideal cache loss, distinct from realized action cost',
@@ -247,7 +247,7 @@ def main():
     parser.add_argument('--epsilon', type=float, default=0.15)
     parser.add_argument('--vsocb-growth', type=float, default=1.0)
     parser.add_argument('--vsocb-oracle', choices=('auto', 'exact', 'approx'), default='auto',
-                        help='auto: exact up to 40 feasible candidates, complementary min-knapsack approximation above 40')
+                        help='auto: exact up to 40 feasible candidates, density-greedy fallback above 40')
     parser.add_argument('--benchmark', choices=('auto', 'exact', 'greedy'), default='auto')
     parser.add_argument('--algorithms', nargs='+', choices=tuple(ALGORITHMS), default=list(DEFAULT_ALGORITHMS))
     parser.add_argument('--out', type=Path, default=Path('results/e2'))

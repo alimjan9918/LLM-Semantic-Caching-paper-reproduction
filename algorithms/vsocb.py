@@ -9,8 +9,9 @@ import time
 
 import numpy as np
 
-from algorithms.base import CachePolicy
-from algorithms.knapsack_oracle import exact_knapsack
+from algorithms.base import CachePolicy, eligible_candidates
+from algorithms.knapsack_oracle import density_knapsack, exact_knapsack
+from estimation import SIGMA
 from online import OnlineAgent
 
 
@@ -18,11 +19,15 @@ class VSOCBPolicy(CachePolicy):
     """Offline confidence/knapsack selection or online recommend-and-wait."""
     estimate_kind = "lcb"
 
-    def __init__(self, *, growth=1.0, **kwargs):
+    def __init__(self, *, growth=1.0, oracle="auto", **kwargs):
         super().__init__(**kwargs)
         if not np.isfinite(growth) or growth <= 0:
             raise ValueError("VSOCB growth must be finite and positive")
+        if oracle not in {"auto", "exact", "approx"}:
+            raise ValueError("VSOCB oracle must be auto, exact or approx")
         self.growth = float(growth)
+        self.oracle = oracle
+        self.oracle_usage = {"exact": 0, "approx": 0}
 
     def estimate_costs(self, observations, total_cost, horizon, delta):
         """Equation (2), cost range c2-c1=1 for the common [0,1] model."""
@@ -43,20 +48,53 @@ class VSOCBPolicy(CachePolicy):
 
     def select_cache(self, p_hat, cost_hat, dist, storage_sizes, budget, candidates):
         # Preserve the original additive surrogate; dist affects serving only.
-        return exact_knapsack(np.asarray(p_hat) * cost_hat, storage_sizes, budget,
-                              candidates=candidates)
+        entries = eligible_candidates(storage_sizes, budget, candidates)
+        use_exact = self.oracle == "exact" or (
+            self.oracle == "auto" and len(entries) <= 40
+        )
+        values = np.asarray(p_hat) * cost_hat
+        if use_exact:
+            self.oracle_usage["exact"] += 1
+            return exact_knapsack(values, storage_sizes, budget, candidates=entries)
+        self.oracle_usage["approx"] += 1
+        return density_knapsack(values, storage_sizes, budget, candidates=entries)
 
     def make_agent(self, problem, storage, horizon, delta):
         if self.mode != "online":
             raise ValueError("make_agent requires mode='online'")
-        return VSOCB(problem, storage, horizon, delta, policy=self, gamma=self.gamma)
+        return VSOCB(
+            problem,
+            storage,
+            horizon,
+            delta,
+            policy=self,
+            gamma=self.gamma,
+            noise_sigma=self.noise_sigma,
+        )
 
 
 class VSOCB(OnlineAgent):
     """Algorithm 1 with a separate recommendation and active cache."""
 
-    def __init__(self, problem, storage, horizon, delta, *, policy, gamma=1.0):
-        super().__init__(problem, storage, horizon, delta, gamma=gamma)
+    def __init__(
+        self,
+        problem,
+        storage,
+        horizon,
+        delta,
+        *,
+        policy,
+        gamma=1.0,
+        noise_sigma=SIGMA,
+    ):
+        super().__init__(
+            problem,
+            storage,
+            horizon,
+            delta,
+            gamma=gamma,
+            noise_sigma=noise_sigma,
+        )
         self.policy = policy
         self.recommended_cache = set()
         self.reference_observations = np.zeros(problem.m)

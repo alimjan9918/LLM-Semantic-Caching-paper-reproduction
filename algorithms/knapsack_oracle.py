@@ -55,3 +55,30 @@ def exact_knapsack(values, storage_sizes, budget, *, candidates=None):
     left_mask, right_mask = int(left_masks[best]), int(order[best_right[best]])
     return ({entries[i] for i in range(split) if left_mask & (1 << i)}
             | {entries[split + i] for i in range(n - split) if right_mask & (1 << i)})
+
+
+def density_knapsack(values, storage_sizes, budget, *, candidates=None):
+    """Deterministic density-greedy fallback for large additive instances."""
+    values = np.asarray(values, dtype=float)
+    sizes = np.asarray(storage_sizes, dtype=float)
+    entries = eligible_candidates(
+        sizes,
+        budget,
+        range(len(sizes)) if candidates is None else candidates,
+    )
+    if any(not np.isfinite(values[q]) or values[q] < 0 for q in entries):
+        raise ValueError("item values must be finite and non-negative")
+
+    ranked = sorted(
+        entries,
+        key=lambda q: (-values[q] / sizes[q], -values[q], sizes[q], q),
+    )
+    selected = set()
+    used = 0.0
+    for q in ranked:
+        if values[q] <= 0:
+            continue
+        if used + sizes[q] <= budget + 1e-12:
+            selected.add(q)
+            used += float(sizes[q])
+    return selected

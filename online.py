@@ -215,6 +215,7 @@ def run_online_agent(
     seed: int,
     *,
     gamma: float = 1.0,
+    noise_sigma: float = SIGMA,
     agent=None,
     stream=None,
     paired_noise: bool = False,
@@ -228,7 +229,14 @@ def run_online_agent(
         raise ValueError('stream length must equal horizon')
     if agent is None:
         from algorithms.ombsc import OMBSC
-        agent = OMBSC(problem, storage, horizon, delta, gamma=gamma)
+        agent = OMBSC(
+            problem,
+            storage,
+            horizon,
+            delta,
+            gamma=gamma,
+            noise_sigma=noise_sigma,
+        )
     algo = agent
     query_rngs = [np.random.default_rng(np.random.SeedSequence([seed, q, 7919])) for q in range(problem.m)] if paired_noise else None
 

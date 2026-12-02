@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import time
 from online import OnlineAgent
-from estimation import ombsc_confidence_costs
+from estimation import SIGMA, ombsc_confidence_costs
 from algorithms.lazy_density_greedy import memory_budget_greedy_oracle
 from algorithms.lazy_density_greedy import lazy_density_greedy
 from algorithms.base import CachePolicy, eligible_candidates
@@ -14,6 +14,12 @@ class OMBSCPolicy(CachePolicy):
     """Offline LCB lazy greedy, or the stage-triggered online OMBSC agent."""
     estimate_kind = "lcb"
 
+    def __init__(self, *, confidence_scale=1.0, **kwargs):
+        super().__init__(**kwargs)
+        if not np.isfinite(confidence_scale) or confidence_scale <= 0:
+            raise ValueError("confidence_scale must be finite and positive")
+        self.confidence_scale = float(confidence_scale)
+
     def select_cache(self, p_hat, cost_hat, dist, storage_sizes, budget, candidates):
         entries = eligible_candidates(storage_sizes, budget, candidates)
         return lazy_density_greedy(MemoizedGain(p_hat, cost_hat, dist, gamma=self.gamma),
@@ -22,14 +28,42 @@ class OMBSCPolicy(CachePolicy):
     def make_agent(self, problem, storage, horizon, delta):
         if self.mode != "online":
             raise ValueError("make_agent requires mode='online'")
-        return OMBSC(problem, storage, horizon, delta, gamma=self.gamma)
+        return OMBSC(
+            problem,
+            storage,
+            horizon,
+            delta,
+            gamma=self.gamma,
+            noise_sigma=self.noise_sigma,
+            confidence_scale=self.confidence_scale,
+        )
 
 
 class OMBSC(OnlineAgent):
     """The stage schedule and optimistic lazy-density cache oracle."""
 
-    def __init__(self, problem, storage, horizon, delta, *, gamma=1.0):
-        super().__init__(problem, storage, horizon, delta, gamma=gamma)
+    def __init__(
+        self,
+        problem,
+        storage,
+        horizon,
+        delta,
+        *,
+        gamma=1.0,
+        noise_sigma=SIGMA,
+        confidence_scale=1.0,
+    ):
+        super().__init__(
+            problem,
+            storage,
+            horizon,
+            delta,
+            gamma=gamma,
+            noise_sigma=noise_sigma,
+        )
+        if not np.isfinite(confidence_scale) or confidence_scale <= 0:
+            raise ValueError("confidence_scale must be finite and positive")
+        self.confidence_scale = float(confidence_scale)
         self.stage_cost = np.zeros(problem.m)
         self.history_cost = np.zeros(problem.m)
         self.stage_arrival = 0.0
@@ -79,6 +113,7 @@ class OMBSC(OnlineAgent):
             self.horizon,
             self.problem.m,
             self.delta,
+            sigma=self.noise_sigma * self.confidence_scale,
         )
         start = time.perf_counter()
         self.oracle_calls += 1

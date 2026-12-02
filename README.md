@@ -35,8 +35,7 @@ results/             Generated outputs
 | `epsilon_greedy.py` | Mean-cost reverse greedy with epsilon-random deletions |
 | `lfu.py` | Frequency-based feasible packing |
 | `vsocb.py` | VSOCB from [2], adapted to semantic mismatch costs |
-| `knapsack_oracle.py` | Exact additive knapsack for VSOCB |
-| `min_knapsack_oracle.py` | Complement oracle from [2], Appendix A; minimum-knapsack solver based on [4] |
+| `knapsack_oracle.py` | Exact additive knapsack for VSOCB, with a deterministic density fallback above 40 feasible candidates |
 | `base.py`, `registry.py` | Shared offline/online policy interfaces and registration |
 
 Baselines share our memory-budget, mismatch-cost, and switching-cost setting. They are adaptations, not exact reproductions with unchanged theoretical guarantees. Lazy greedy is an established technique; [3] optimizes a different objective.
@@ -137,8 +136,7 @@ OMBSC 记录到达次数和 fresh-call 反馈，在阶段触发时更新估计�
 | `epsilon_greedy.py` | 经验均值 + epsilon 概率随机删除 |
 | `lfu.py` | 根据经验频率进行可行装箱 |
 | `vsocb.py` | [2] 的 VSOCB，适配语义失配成本 |
-| `knapsack_oracle.py` | VSOCB 的精确可加背包 |
-| `min_knapsack_oracle.py` | [2] Appendix A 补集方法，minimum-knapsack 子求解器采用 [4] |
+| `knapsack_oracle.py` | VSOCB 的精确可加背包；超过 40 个可行候选时使用确定性密度贪心回退 |
 | `base.py`、`registry.py` | offline/online 公共接口与算法注册 |
 
 各 baseline 在相同预算、语义失配和切换成本下比较，适配后不直接继承原论文的理论保证。Lazy greedy 是已有技术，[3] 的原优化目标与本项目不同。

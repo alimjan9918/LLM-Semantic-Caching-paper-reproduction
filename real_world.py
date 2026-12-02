@@ -20,6 +20,15 @@ DEFAULT_MODEL = 'gpt-3.5-turbo-1106'
 DEFAULT_CSV = DATA_ROOT / 'routerbench_single_model.csv'
 
 
+def file_sha256(path):
+    """Return a SHA-256 digest without requiring Python 3.11's file_digest."""
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 @dataclass
 class RecordedQueries:
     prompts: list[str]
@@ -148,8 +157,7 @@ def cached_embeddings(prompts, root=DATA_ROOT, *, encoder=None):
     for filename in ('onnx/model_quantized.onnx', 'tokenizer.json'):
         path = model_dir / filename
         if path.is_file():
-            with path.open('rb') as handle:
-                local_hashes[filename] = hashlib.file_digest(handle, 'sha256').hexdigest()
+            local_hashes[filename] = file_sha256(path)
     fingerprint = json.dumps([MODEL_REVISION, local_hashes, 'masked-mean-l2-max256-v1', prompts],
                              ensure_ascii=False).encode('utf-8')
     cache = root / 'embeddings' / (hashlib.sha256(fingerprint).hexdigest() + '.npy')
